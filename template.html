@@ -348,14 +348,14 @@ function deckBind(){
   let sx = 0, sy = 0, x0 = 0, moved = false, axis = null, samples = [], downTarget = null;
   const clampX = nx => nx < 0 ? nx*0.35 : nx > DK.length-1 ? DK.length-1 + (nx-DK.length+1)*0.35 : nx;
   const begin = (cx, cy, t, target) => { dragging = true; moved = false; sx = cx; sy = cy; x0 = x; v = 0; samples = [[t, x]]; downTarget = target; stopAuto(); el.classList.add("drag"); kick(); };
-  const move = (cx, t) => { const dx = cx - sx; if(Math.abs(dx) > 3) moved = true; x = clampX(x0 - dx/gapPx()); samples.push([t, x]); if(samples.length > 5) samples.shift(); };
+  const move = (cx, t) => { const dx = cx - sx; if(Math.abs(dx) > 10) moved = true; x = clampX(x0 - dx/gapPx()); samples.push([t, x]); if(samples.length > 5) samples.shift(); };
   const finish = () => {
     if(!dragging) return; dragging = false; el.classList.remove("drag");
     const [t0, p0] = samples[0], [t1, p1] = samples[samples.length-1];
     v = t1 > t0 ? (p1 - p0) / ((t1 - t0)/1000) : 0;
     if(!moved){
       v = 0; const card = downTarget && downTarget.closest(".print"); const k = card ? +card.dataset.k : pos;
-      if(k === pos){ const d = DK[pos]; if(d) openDoc(d.id); } else go(k);
+      if(k === pos || k === Math.round(x)){ const d = DK[k]; target = pos = k; if(d) openDoc(d.id); } else go(k);
       return;
     }
     go(Math.round(x + v*0.22)); startAuto();
@@ -364,14 +364,14 @@ function deckBind(){
   el.addEventListener("touchstart", e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; axis = null; downTarget = e.target; }, {passive:true});
   el.addEventListener("touchmove", e => {
     const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if(axis === null && (Math.abs(dx) > 4 || Math.abs(dy) > 4)){
+    if(axis === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)){
       axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
       if(axis === "x"){ const tg = downTarget; begin(sx, sy, e.timeStamp, tg); }
     }
     if(axis === "x"){ e.preventDefault(); move(t.clientX, e.timeStamp); }
   }, {passive:false});
   el.addEventListener("touchend", e => {
-    if(axis === "x") finish();
+    if(axis === "x"){ const wasTap = !moved; finish(); if(wasTap) e.preventDefault(); }
     else if(axis === null){ begin(sx, sy, e.timeStamp, downTarget); finish(); e.preventDefault(); }   // a tap
   });
   el.addEventListener("touchcancel", () => { if(dragging){ moved = true; finish(); } });
@@ -462,11 +462,12 @@ function openDoc(id, i){
     </div></div>
     <div class="rtags">${d.topics.map(t => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="rbody ${cls(d.area)}"><div class="doc" id="doc">${markup(d.html, terms())}</div></div>`;
-  document.body.classList.add("reading");
+  document.body.classList.add("reading"); openedAt = performance.now();
   $("#reader").scrollTop = 0;
   if(location.hash.slice(1)!==id) history.replaceState(null, "", "#"+id);
   if(i!=="" && i!=null){ const el = $(`#doc [data-i="${i}"]`); if(el){ el.classList.add("hit"); setTimeout(() => el.scrollIntoView({block:"center", behavior:"smooth"}), 260); } }
 }
+let openedAt = 0;
 function closeDoc(){ document.body.classList.remove("reading"); cur = null; history.replaceState(null, "", location.pathname + location.search); }
 
 document.addEventListener("click", e => {
@@ -475,7 +476,7 @@ document.addEventListener("click", e => {
   if(b.id==="prev"){ stopAuto(); go(pos-1); return; }
   if(b.id==="next"){ stopAuto(); go(pos+1); return; }
   if(b.dataset.scroll){ $("#ctrl").scrollIntoView({behavior:"smooth"}); return; }
-  if(b.id==="scrim" || b.id==="close"){ closeDoc(); return; }
+  if(b.id==="scrim" || b.id==="close"){ if(b.id==="scrim" && performance.now() - openedAt < 600) return; closeDoc(); return; }   // ignore the ghost click a tap leaves behind
   if(b.id==="home"){ closeDoc(); Object.assign(S,{area:"all",day:null,watch:"all",q:""}); S.topics.clear(); $("#q").value=""; render(); scrollTo({top:0}); return; }
   if(b.dataset.open){ openDoc(b.dataset.open, b.dataset.i); return; }
   if(b.dataset.day){ S.day = S.day===b.dataset.day ? null : b.dataset.day; render(); $("#ctrl").scrollIntoView({behavior:"smooth"}); return; }
