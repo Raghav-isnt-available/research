@@ -135,6 +135,15 @@ a{color:inherit}
 .card .b{font-size:15.5px;line-height:1.5;opacity:.9;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .card .b strong{font-weight:700}
 .card .t{margin-top:14px}
+.ph a,.doc a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.ph a:hover,.doc a:hover{text-decoration-color:currentColor}
+.card .src{margin-top:12px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--foil,currentColor) 35%,transparent);display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10.5px}
+.card .src a{text-decoration:none;color:var(--foil,inherit)}
+.card .src a:hover{text-decoration:underline}
+.doc h2.srch{font:700 12px/1 var(--mono,"Space Mono",monospace);letter-spacing:.14em;text-transform:uppercase;margin:56px 0 12px;opacity:.75}
+.doc h2.srch ~ ol,.doc h2.srch ~ ul{padding-left:20px;list-style:decimal}
+.doc h2.srch ~ ol li,.doc h2.srch ~ ul li{background:none;box-shadow:none;overflow:visible;padding:0;margin:0 0 7px;font-size:12.5px;line-height:1.45;opacity:.8;overflow-wrap:anywhere}
+.doc h2.srch ~ ol li::after,.doc h2.srch ~ ul li::after{content:none}
 .empty{padding:100px 0;text-align:center;color:var(--mut);font-size:32px;font-weight:800;letter-spacing:-.04em}
 mark{background:var(--hl);color:#1c1a17;padding:0 2px}
 .wl{font-weight:650;border-bottom:1px solid currentColor}
@@ -430,13 +439,14 @@ function feed(L){
     return `<div class="dhead"><h3>${fmtD(dd)}</h3><span>${dayName(dd)} · ${by[dd].length} ${by[dd].length===1?"story":"stories"}</span>
       <div class="open">${ds.map(d => `<button class="chip ${cls(d.area)}" data-open="${d.id}"><span class="dot"></span>${d.area} ${d.kind.toLowerCase()}</button>`).join("")}</div></div>
       <div class="grid">${by[dd].map(s => `
-        <button class="card ${cls(s.d.area)}" data-open="${s.d.id}" data-i="${s.i}"><div class="ph" style="${photo(s.d, s.i + s.d.date.length*3 + (s.d.area==="AI"?1:0) + +s.d.date.slice(-2))}">
+        <div class="card ${cls(s.d.area)}" role="button" tabindex="0" data-open="${s.d.id}" data-i="${s.i}"><div class="ph" style="${photo(s.d, s.i + s.d.date.length*3 + (s.d.area==="AI"?1:0) + +s.d.date.slice(-2))}">
           <div class="k lbl"><b>${s.d.area}${s.d.kind==="Weekly"?" weekly":""}</b>${s.kicker?`<span class="kk">${esc(s.kicker)}</span>`:""}${s.watch?`<span class="w">Watching</span>`:""}</div>
           ${(() => { const long = s.head.length > 95, h = long ? s.head.slice(0, 80).replace(/[\s,;:]+\S*$/, "") + "…" : s.head;
             const body = long ? esc(s.head) + (s.html ? ". " + s.html : "") : s.html;
             return `<h4>${markup(esc(h), t)}</h4>${body?`<div class="b">${markup(body, t)}</div>`:""}`; })()}
           ${s.tags.length?`<div class="t lbl">${s.tags.map(esc).join(" · ")}</div>`:""}
-        </div></button>`).join("")}</div>`;
+          ${s.src&&s.src.length?`<div class="src lbl">${s.src.map(([n,u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div>`:""}
+        </div></div>`).join("")}</div>`;
   }).join("");
 }
 
@@ -470,7 +480,9 @@ function openDoc(id, i){
 let openedAt = 0;
 function closeDoc(){ document.body.classList.remove("reading"); cur = null; history.replaceState(null, "", location.pathname + location.search); }
 
+document.addEventListener("keydown", e => { if(e.key==="Enter" && e.target.matches && e.target.matches('.card[role="button"]')) e.target.click(); });
 document.addEventListener("click", e => {
+  if(e.target.closest("a[href]")) return;   // source links open in a new tab, not the reader
   const b = e.target.closest("#prev,#next,[data-scroll],[data-open],[data-day],[data-t],[data-watch],#area button,#clear,#close,#home,#scrim");
   if(!b) return;
   if(b.id==="prev"){ stopAuto(); go(pos-1); return; }

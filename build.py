@@ -16,7 +16,7 @@ SRC = ROOT / "digests"
 OUT = ROOT / "_site"
 HIDDEN_SECTIONS = ("Jobs",)
 # Housekeeping sections: shown, but not used for topic tags.
-UNTAGGED_SECTIONS = ("Dropped", "Zotero", "Pharma", "Not")
+UNTAGGED_SECTIONS = ("Dropped", "Zotero", "Pharma", "Not", "Sources")
 
 # Topic tags: keyword patterns matched against each list item / paragraph.
 TOPICS = {
@@ -89,7 +89,8 @@ def md_to_blocks(body):
             cur = text
             hide = text.split(" ")[0].strip("():") in HIDDEN_SECTIONS
             if not hide:
-                out.append(f"<h{level}>{inline(text)}</h{level}>")
+                src = ' class="srch"' if text.lower().startswith("sources") else ""
+                out.append(f"<h{level}{src}>{inline(text)}</h{level}>")
             continue
         if hide:
             continue
@@ -113,7 +114,19 @@ def md_to_blocks(body):
     return "\n".join(out), blocks, sections
 
 
+def sources_of(b):
+    """Distinct (site, url) pairs linked from one item, for the card's source row."""
+    seen, out = set(), []
+    for url in re.findall(r"\]\((https?://[^)\s]+)\)|(?<![(\"])(https?://[^\s<)]+)", b):
+        u = (url[0] or url[1]).rstrip(".,;")
+        site = re.sub(r"^www\.", "", re.sub(r"^https?://([^/]+).*", r"\1", u))
+        if u not in seen:
+            seen.add(u); out.append([site, u])
+    return out
+
+
 def strip_links(t):
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1", t)
     return re.sub(r"\[\[([^\]|]+\|)?([^\]]+)\]\]", r"\2", t)
 
 
@@ -184,12 +197,12 @@ def parse(path, area, kind):
         rest = re.sub(r"\s*→\s*(\[\[[^\]]+\]\]\s*(·\s*)?)+$", "", rest)
         watch = bool(re.match(r"(?i)worth watching", sec))
         stories.append({"i": i, "head": head, "kicker": kicker, "sec": sec, "html": inline(rest), "watch": watch,
-                        "tags": item_tags[i]})
+                        "tags": item_tags[i], "src": sources_of(b)})
 
     summary = ""
     for b in blocks:
         if not b.startswith("_") and len(b) > 40:
-            summary = re.sub(r"\[\[([^\]|]+\|)?([^\]]+)\]\]", r"\2", b)
+            summary = strip_links(b)
             summary = re.sub(r"[*_`]", "", summary)
             break
     return {
@@ -197,7 +210,7 @@ def parse(path, area, kind):
         "area": area, "kind": kind, "date": date,
         "week": meta.get("week"), "covers": meta.get("covers"),
         "title": title, "html": body_html,
-        "blocks": [re.sub(r"\[\[([^\]|]+\|)?([^\]]+)\]\]", r"\2", b) for b in blocks],
+        "blocks": [strip_links(b) for b in blocks],
         "itemTags": item_tags, "topics": topics,
         "summary": summary[:220], "stories": stories,
         "scanned": meta.get("items_scanned"), "kept": meta.get("items_kept"),
