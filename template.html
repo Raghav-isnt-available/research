@@ -214,7 +214,8 @@ dialog::backdrop{background:#1c1b17aa;backdrop-filter:blur(5px)}
 @media(max-width:970px){#board{--label:8px}.satellite{padding:5px 2px}.satellite .label{gap:.35em}}
 @media(max-width:680px){#orbit{display:none}}
 #board[data-level] .tile.behindText{opacity:.028}
-#board[data-level="1"] .tile,#board[data-level="2"] .tile{pointer-events:none}
+#board[data-level] .tile:not(.selected){pointer-events:auto;cursor:default}
+#board:is([data-level="1"],[data-level="2"]) .satellite[data-depth="1"].muted{cursor:pointer}
 #board[data-level="2"] #focus::after{content:'Read story ↗';font:var(--mono);display:inline-block;margin-top:1em;border-bottom:1px solid}
 #board[data-level="1"] #focus{pointer-events:auto}
 </style></head>
@@ -334,13 +335,23 @@ function gallery(){
  el('tiles').innerHTML=tiles.map((n,i)=>'<button class="tile" aria-label="'+esc(stories[n].name)+'" style="--slot:'+desktop[i]+';--mobile:'+mobile[i]+'" onclick="startDeck('+n+')">'+art(stories[n].pic)+'<span class="badge">'+short(stories[n].doc.date)+' ↗</span></button>').join('')
  $$('.tile').forEach((btn,i)=>{
  btn.onpointerenter=e=>{
-  if(e.pointerType!=='mouse'||!matchMedia('(hover:hover)').matches||crossing)return
+  if(e.pointerType!=='mouse'||!matchMedia('(hover:hover)').matches)return
+  if(rootStory){hold();if(btn.classList.contains('selected'))trackReading(btn);return}
   highlight(btn,stories[tiles[i]])
-  if(rootStory===stories[tiles[i]])trackReading(btn)
+  if(rootStory)trackReading(btn)
  }
  btn.addEventListener('click',e=>{
-  if(crossing&&branchStory&&btn.classList.contains('selected')){
-   e.stopImmediatePropagation();finishCrossing();showDay();trackReading(btn)
+  if(!rootStory||!board.hasAttribute('data-level'))return
+  if(!btn.classList.contains('selected')){
+   e.stopImmediatePropagation();return
+  }
+  if(branchStory){
+   e.stopImmediatePropagation();finishCrossing()
+   if(tipStory){
+    const parent=orbit.querySelector('[data-depth="1"][data-story="'+branchStory.n+'"]')
+    enterSide(parent,branchStory,parent.slotPos,1)
+   }else showDay()
+   trackReading(btn)
   }
  },true)
  btn.onpointerleave=release
@@ -364,35 +375,50 @@ function finishCrossing(){
  clearTimeout(crossing)
  crossing=0
 }
+// The first image owns the board until the pointer rests in blank space.
+function overTarget(){
+ return board.querySelector('.tile:hover,.satellite:hover,#focus:hover')
+}
+function resetIfBlank(){
+ if(rootStory&&!overTarget())clearHighlight()
+}
 function resumeGallery(){
  finishCrossing()
- if(!rootStory)return
- if(centre.matches(':hover')||orbit.querySelector('.satellite:hover'))return
- const photo=board.querySelector('.tile:hover')
- if(photo){
-  const s=stories[tiles[$$('.tile').indexOf(photo)]]
-  highlight(photo,s)
-  if(rootStory===s)trackReading(photo)
- }else clearHighlight()
+ if(!exitTimer)resetIfBlank()
+}
+function waitForRest(){
+ clearTimeout(exitTimer)
+ exitTimer=setTimeout(()=>{
+  exitTimer=0
+  if(!crossing)resetIfBlank()
+ },tipStory?200:1000)
 }
 function release(event){
- if(event?.type==='pointerleave'&&event.currentTarget===readingTarget){
-  readingTarget=null
-  if(rootStory&&performance.now()-readSince>=readMs){
-   hold()
-   finishCrossing()
-   crossing=setTimeout(resumeGallery,travelMs)
-   return
-  }
- }
- if(crossing){clearTimeout(intentTimer);return}
  if(!rootStory)return
  hold()
- exitTimer=setTimeout(clearHighlight,tipStory ? 200 : 1000)
+ if(event?.type==='pointerleave'&&event.currentTarget===readingTarget){
+  readingTarget=null
+  if(performance.now()-readSince>=readMs){
+   finishCrossing()
+   crossing=setTimeout(resumeGallery,travelMs)
+  }
+ }
+ waitForRest()
+}
+board.addEventListener('pointermove',e=>{
+ if(rootStory&&e.pointerType==='mouse'&&!e.target.closest('.tile,.satellite,#focus'))waitForRest()
+})
+function backLabel(){
+ const btn=board.querySelector('.tile.selected')
+ if(!btn)return
+ const text=tipStory?branchStory.name:rootStory.name
+ btn.dataset.origin=text
+ btn.setAttribute('aria-label',branchStory?'Back to '+text:rootStory.name)
 }
 function clearHighlight(){
  finishCrossing();readingTarget=null
  hold()
+ if(rootStory)board.querySelector(".tile.selected")?.setAttribute("aria-label",rootStory.name)
  rootStory=branchStory=tipStory=null
  delete board.dataset.level
  el('tiles').classList.remove('active')
@@ -491,7 +517,7 @@ function showDay(){
  dropTopic()
  for(const item of orbit.children)item.classList.remove('hot','muted')
  board.dataset.level='0'
- feature(rootStory)
+ backLabel();feature(rootStory)
 }
 function enterSide(btn,s,slot,depth){
  if(!rootStory||!btn.isConnected)return
@@ -518,6 +544,7 @@ function enterSide(btn,s,slot,depth){
   board.dataset.level='2'
   feature(s)
  }
+ backLabel()
 }
 function showTitles(list,slots,depth){
  const nodes=list.map((s,i)=>{
@@ -529,16 +556,19 @@ function showTitles(list,slots,depth){
   let anchorX,anchorY
   function aim(e){
    hold()
-   if(b.classList.contains('hot'))return
+   if(b.classList.contains('hot')||(depth===1&&branchStory))return
    anchorX=e.clientX;anchorY=e.clientY
    intentTimer=setTimeout(()=>{if(b.isConnected&&b.matches(':hover'))enterSide(b,s,g,depth)},crossing?160:75)
   }
   b.onpointerenter=e=>{trackReading(b);aim(e)}
   b.onpointermove=e=>{if(Math.hypot(e.clientX-anchorX,e.clientY-anchorY)>(crossing?1:6))aim(e)}
   b.onpointerleave=release
-  b.onfocus=()=>enterSide(b,s,g,depth)
+  b.onfocus=()=>{if(b.matches(':focus-visible')&&!(depth===1&&branchStory))enterSide(b,s,g,depth)}
   b.onblur=release
-  b.onclick=()=>clickStory(s)
+  b.onclick=()=>{
+   if(depth===1&&branchStory&&s!==branchStory){enterSide(b,s,g,depth);return}
+   clickStory(s)
+  }
   orbit.append(b)
   return b
  })
@@ -555,8 +585,7 @@ function showTitles(list,slots,depth){
 }
 function highlight(btn,s){
  if(deck.open||sheet.open||reader.open)return
- if(branchStory&&s===rootStory){showDay();return}
- if(branchStory&&!btn.matches(':focus-visible'))return
+ if(rootStory&&board.hasAttribute('data-level'))return
  hold()
  if(rootStory===s&&!branchStory)return
  orbit.replaceChildren()
