@@ -11,7 +11,7 @@
 *{box-sizing:border-box}body{background:var(--paper);color:var(--ink);margin:0;font:15px/1.45 Inter,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 ::selection{color:#151510;background:#ffae89}
 button,input,select,a{color:inherit;font:inherit}button,select,a{cursor:pointer}button,input,select{border:0;border-radius:0;background:none;padding:0}button{touch-action:manipulation}button:disabled{opacity:.3;cursor:default}
-a{text-underline-offset:.2em}button:hover:not(:disabled),a:hover,select:hover{color:var(--rust)}
+a{text-underline-offset:.2em}button:hover:not(:disabled,.satellite,.tile),a:hover,select:hover{color:var(--rust)}
 :focus-visible{outline:2px solid var(--rust);outline-offset:3px}
 h1,h2,h3,h4,p{font-weight:400;margin:0}h1,h2,h3,h4{font-family:var(--serif);line-height:1.04;letter-spacing:-.04em}
 [hidden]{display:none!important}svg{width:1.25em;height:1.25em;flex-shrink:0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
@@ -201,7 +201,6 @@ dialog::backdrop{background:#1c1b17aa;backdrop-filter:blur(5px)}
 #board[data-level="1"] #focus{cursor:default}
 #board[data-level="1"] #focus h2{font-style:italic;font-size:clamp(28px,3.8vw,68px)}
 #board[data-level="1"] #focus .caption{color:var(--ink)}
-#board[data-level="0"] #focus h2:hover,#board[data-level="2"] #focus h2:hover{color:var(--rust)}
 .satellite{min-width:0;align-self:center;justify-self:center;width:100%;max-width:15em;position:relative;pointer-events:auto;padding:5px 4px 7px;text-align:left;display:block;transition:color .15s,opacity .24s,filter .3s;font:var(--leaf)/1.08 var(--serif);letter-spacing:-.025em;text-wrap:pretty}
 .satellite .label{display:flex;align-items:center;gap:.5em;margin-bottom:.62em;font:var(--label)/1.25 Mono,monospace;letter-spacing:.035em;text-transform:uppercase;color:var(--rust);white-space:nowrap}
 .satellite .label:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -210,11 +209,11 @@ dialog::backdrop{background:#1c1b17aa;backdrop-filter:blur(5px)}
 .satellite.hot{color:var(--rust)}
 .satellite.hot .headline{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}
 .satellite.muted{opacity:.24;filter:blur(2.5px);pointer-events:auto}
-.satellite.muted:is(:hover,:focus-visible){opacity:1;filter:none}
+.satellite.muted:focus-visible{opacity:1;filter:none}
 @media(max-width:970px){#board{--label:8px}.satellite{padding:5px 2px}.satellite .label{gap:.35em}}
 @media(max-width:680px){#orbit{display:none}}
-#board[data-level] .tile.behindText{opacity:.028}
-#board[data-level] .tile:not(.selected){pointer-events:auto;cursor:default}
+#board[data-level] .tile.behindText{opacity:.028;pointer-events:none!important}
+#board[data-level] .tile:not(.selected){pointer-events:auto;cursor:pointer}
 #board:is([data-level="1"],[data-level="2"]) .satellite[data-depth="1"].muted{cursor:pointer}
 #board[data-level="2"] #focus::after{content:'Read story ↗';font:var(--mono);display:inline-block;margin-top:1em;border-bottom:1px solid}
 #board[data-level="1"] #focus{pointer-events:auto}
@@ -332,81 +331,50 @@ const mobile=['1/1','1/2','1/4','2/2','2/3','2/4','3/1','3/4','5/1','5/4','6/1',
 const pick=list=>list[Math.floor(Math.random()*list.length)]
 function mix(list){let a=list.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function gallery(){
- el('tiles').innerHTML=tiles.map((n,i)=>'<button class="tile" aria-label="'+esc(stories[n].name)+'" style="--slot:'+desktop[i]+';--mobile:'+mobile[i]+'" onclick="startDeck('+n+')">'+art(stories[n].pic)+'<span class="badge">'+short(stories[n].doc.date)+' ↗</span></button>').join('')
+ el('tiles').innerHTML=tiles.map((n,i)=>'<button class="tile" data-index="'+n+'" aria-label="'+esc(stories[n].name)+'" style="--slot:'+desktop[i]+';--mobile:'+mobile[i]+'" onclick="startDeck('+n+')">'+art(stories[n].pic)+'<span class="badge">'+short(stories[n].doc.date)+' ↗</span></button>').join('')
  $$('.tile').forEach((btn,i)=>{
- btn.onpointerenter=e=>{
-  if(e.pointerType!=='mouse'||!matchMedia('(hover:hover)').matches)return
-  if(rootStory){hold();if(btn.classList.contains('selected'))trackReading(btn);return}
-  highlight(btn,stories[tiles[i]])
-  if(rootStory)trackReading(btn)
- }
  btn.addEventListener('click',e=>{
-  if(!rootStory||!board.hasAttribute('data-level'))return
-  if(!btn.classList.contains('selected')){
-   e.stopImmediatePropagation();return
-  }
-  if(branchStory){
-   e.stopImmediatePropagation();finishCrossing()
-   if(tipStory){
-    const parent=orbit.querySelector('[data-depth="1"][data-story="'+branchStory.n+'"]')
-    enterSide(parent,branchStory,parent.slotPos,1)
-   }else showDay()
-   trackReading(btn)
+  if(branchStory&&btn.classList.contains('selected')){
+   e.stopImmediatePropagation()
+   goBack()
   }
  },true)
- btn.onpointerleave=release
  btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(btn,stories[tiles[i]])}
- btn.onblur=release
+
  })
 }
 // Idle → image → another story from the day → a story on its topic.
-// Allow time to cross the board between headlines, then exit quickly at the last stop. The starting photograph stays available as a way back.
 const board=el('board'),orbit=el('orbit'),centre=el('focus')
-let rootStory=null,branchStory=null,tipStory=null,exitTimer=0,intentTimer=0
-function hold(){clearTimeout(exitTimer);clearTimeout(intentTimer);exitTimer=0}
-// Measure the dwell on a continuous hover. Protect the trip, not the reading time.
-const readMs=1000,travelMs=3000
-let readingTarget=null,readSince=0,crossing=0
-function trackReading(target){
- readingTarget=target
- readSince=performance.now()
+let rootStory=null,branchStory=null,tipStory=null,restTimer
+function cancelRest(){clearTimeout(restTimer)}
+function goBack(){
+ if(!tipStory)return showDay()
+ const parent=orbit.querySelector('[data-depth="1"][data-story="'+branchStory.n+'"]')
+ enterSide(parent,branchStory,parent.slotPos,1)
 }
-function finishCrossing(){
- clearTimeout(crossing)
- crossing=0
-}
-// The first image owns the board until the pointer rests in blank space.
-function overTarget(){
- return board.querySelector('.tile:hover,.satellite:hover,#focus:hover')
-}
-function resetIfBlank(){
- if(rootStory&&!overTarget())clearHighlight()
-}
-function resumeGallery(){
- finishCrossing()
- if(!exitTimer)resetIfBlank()
-}
-function waitForRest(){
- clearTimeout(exitTimer)
- exitTimer=setTimeout(()=>{
-  exitTimer=0
-  if(!crossing)resetIfBlank()
- },tipStory?200:1000)
-}
-function release(event){
- if(!rootStory)return
- hold()
- if(event?.type==='pointerleave'&&event.currentTarget===readingTarget){
-  readingTarget=null
-  if(performance.now()-readSince>=readMs){
-   finishCrossing()
-   crossing=setTimeout(resumeGallery,travelMs)
+// One action per stop, even when that action changes the content under the cursor.
+document.addEventListener('pointermove',e=>{
+ cancelRest()
+ if(e.pointerType!=='mouse'||e.buttons||(!rootStory&&!board.contains(e.target)))return
+ const {clientX:x,clientY:y}=e
+ restTimer=setTimeout(()=>{
+  if(deck.open||sheet.open||reader.open)return
+  const target=document.elementFromPoint(x,y)?.closest('#board .satellite,#board .tile,#focus')
+  if(!target||target.classList.contains('behindText')){
+   if(rootStory)clearHighlight()
+  }else if(target.classList.contains('satellite')){
+   enterSide(target,stories[target.dataset.story],target.slotPos,Number(target.dataset.depth))
+  }else if(target.classList.contains('tile')){
+   if(branchStory&&target.classList.contains('selected'))goBack()
+   else highlight(target,stories[target.dataset.index])
   }
- }
- waitForRest()
-}
-board.addEventListener('pointermove',e=>{
- if(rootStory&&e.pointerType==='mouse'&&!e.target.closest('.tile,.satellite,#focus'))waitForRest()
+ },300)
+})
+document.addEventListener('pointerdown',cancelRest,true)
+document.addEventListener('pointerleave',cancelRest)
+document.addEventListener('keydown',cancelRest,true)
+board.addEventListener('focusout',e=>{
+ if(!board.contains(e.relatedTarget)&&e.target.matches('button')&&e.relatedTarget)clearHighlight()
 })
 function backLabel(){
  const btn=board.querySelector('.tile.selected')
@@ -416,8 +384,7 @@ function backLabel(){
  btn.setAttribute('aria-label',branchStory?'Back to '+text:rootStory.name)
 }
 function clearHighlight(){
- finishCrossing();readingTarget=null
- hold()
+ cancelRest()
  if(rootStory)board.querySelector(".tile.selected")?.setAttribute("aria-label",rootStory.name)
  rootStory=branchStory=tipStory=null
  delete board.dataset.level
@@ -433,8 +400,6 @@ function legend(text,heading){
 }
 function feature(s){legend(short(s.doc.date)+'  /  '+(s.tags[0]||title(s.doc)),s.name)}
 function clickStory(s){clearHighlight();openStory(s.n)}
-centre.onpointerenter=()=>{hold();trackReading(centre)}
-centre.onpointerleave=release
 centre.onclick=()=>{if(tipStory||rootStory&&!branchStory)clickStory(tipStory||rootStory)}
 // The centre stays clear, including for three-line headlines.
 const gaps=[[1,2],[1,4,2],[2,6],[3,2],[3,6],[4,2],[5,1],[5,5],[5,7]]
@@ -512,7 +477,7 @@ function dropTopic(){
  tipStory=branchStory=null
 }
 function showDay(){
- hold()
+ cancelRest()
  if(!rootStory||!branchStory)return
  dropTopic()
  for(const item of orbit.children)item.classList.remove('hot','muted')
@@ -521,7 +486,7 @@ function showDay(){
 }
 function enterSide(btn,s,slot,depth){
  if(!rootStory||!btn.isConnected)return
- hold()
+ cancelRest()
  if(btn.classList.contains('hot'))return
  if(depth===1){
   const returning=branchStory===s
@@ -552,19 +517,8 @@ function showTitles(list,slots,depth){
   b.type='button';b.className='satellite';b.dataset.depth=depth;b.dataset.story=s.n
   b.slotPos=g;b.style.gridRow=g[0];b.style.gridColumn=g[1]+' / span '+(g[2]||1)
   b.innerHTML='<span class="label">'+short(s.doc.date)+' · '+(s.doc.kind=='Weekly'?'Weekly':s.doc.area)+'</span><span class="headline">'+esc(s.name)+'</span>'
-  // Hold immediately, but don't follow an incidental fly-over.
-  let anchorX,anchorY
-  function aim(e){
-   hold()
-   if(b.classList.contains('hot')||(depth===1&&branchStory))return
-   anchorX=e.clientX;anchorY=e.clientY
-   intentTimer=setTimeout(()=>{if(b.isConnected&&b.matches(':hover'))enterSide(b,s,g,depth)},crossing?160:75)
-  }
-  b.onpointerenter=e=>{trackReading(b);aim(e)}
-  b.onpointermove=e=>{if(Math.hypot(e.clientX-anchorX,e.clientY-anchorY)>(crossing?1:6))aim(e)}
-  b.onpointerleave=release
-  b.onfocus=()=>{if(b.matches(':focus-visible')&&!(depth===1&&branchStory))enterSide(b,s,g,depth)}
-  b.onblur=release
+  b.onfocus=()=>{if(b.matches(':focus-visible'))enterSide(b,s,g,depth)}
+
   b.onclick=()=>{
    if(depth===1&&branchStory&&s!==branchStory){enterSide(b,s,g,depth);return}
    clickStory(s)
@@ -585,9 +539,9 @@ function showTitles(list,slots,depth){
 }
 function highlight(btn,s){
  if(deck.open||sheet.open||reader.open)return
- if(rootStory&&board.hasAttribute('data-level'))return
- hold()
+ cancelRest()
  if(rootStory===s&&!branchStory)return
+ if(rootStory)board.querySelector('.tile.selected')?.setAttribute('aria-label',rootStory.name)
  orbit.replaceChildren()
  rootStory=s;branchStory=tipStory=null
  btn.dataset.origin=s.name
