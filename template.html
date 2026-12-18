@@ -216,7 +216,7 @@ dialog::backdrop{background:#1c1b17aa;backdrop-filter:blur(5px)}
 #board[data-level] .tile.behindText{opacity:.028}
 #board[data-level="1"] .tile,#board[data-level="2"] .tile{pointer-events:none}
 #board[data-level="2"] #focus::after{content:'Read story ↗';font:var(--mono);display:inline-block;margin-top:1em;border-bottom:1px solid}
-#board[data-level="1"] #focus{pointer-events:none}
+#board[data-level="1"] #focus{pointer-events:auto}
 </style></head>
 <body>
 <div id="cover">
@@ -333,7 +333,16 @@ function mix(list){let a=list.slice();for(let i=a.length-1;i>0;i--){let j=Math.f
 function gallery(){
  el('tiles').innerHTML=tiles.map((n,i)=>'<button class="tile" aria-label="'+esc(stories[n].name)+'" style="--slot:'+desktop[i]+';--mobile:'+mobile[i]+'" onclick="startDeck('+n+')">'+art(stories[n].pic)+'<span class="badge">'+short(stories[n].doc.date)+' ↗</span></button>').join('')
  $$('.tile').forEach((btn,i)=>{
- btn.onpointerenter=e=>{if(e.pointerType=='mouse'&&matchMedia('(hover:hover)').matches)highlight(btn,stories[tiles[i]])}
+ btn.onpointerenter=e=>{
+  if(e.pointerType!=='mouse'||!matchMedia('(hover:hover)').matches||crossing)return
+  highlight(btn,stories[tiles[i]])
+  if(rootStory===stories[tiles[i]])trackReading(btn)
+ }
+ btn.addEventListener('click',e=>{
+  if(crossing&&branchStory&&btn.classList.contains('selected')){
+   e.stopImmediatePropagation();finishCrossing();showDay();trackReading(btn)
+  }
+ },true)
  btn.onpointerleave=release
  btn.onfocus=()=>{if(btn.matches(':focus-visible'))highlight(btn,stories[tiles[i]])}
  btn.onblur=release
@@ -344,12 +353,45 @@ function gallery(){
 const board=el('board'),orbit=el('orbit'),centre=el('focus')
 let rootStory=null,branchStory=null,tipStory=null,exitTimer=0,intentTimer=0
 function hold(){clearTimeout(exitTimer);clearTimeout(intentTimer);exitTimer=0}
-function release(){
+// Measure the dwell on a continuous hover. Protect the trip, not the reading time.
+const readMs=5000,travelMs=3000
+let readingTarget=null,readSince=0,crossing=0
+function trackReading(target){
+ readingTarget=target
+ readSince=performance.now()
+}
+function finishCrossing(){
+ clearTimeout(crossing)
+ crossing=0
+}
+function resumeGallery(){
+ finishCrossing()
+ if(!rootStory)return
+ if(centre.matches(':hover')||orbit.querySelector('.satellite:hover'))return
+ const photo=board.querySelector('.tile:hover')
+ if(photo){
+  const s=stories[tiles[$$('.tile').indexOf(photo)]]
+  highlight(photo,s)
+  if(rootStory===s)trackReading(photo)
+ }else clearHighlight()
+}
+function release(event){
+ if(event?.type==='pointerleave'&&event.currentTarget===readingTarget){
+  readingTarget=null
+  if(rootStory&&performance.now()-readSince>=readMs){
+   hold()
+   finishCrossing()
+   crossing=setTimeout(resumeGallery,travelMs)
+   return
+  }
+ }
+ if(crossing){clearTimeout(intentTimer);return}
  if(!rootStory)return
  hold()
  exitTimer=setTimeout(clearHighlight,tipStory ? 200 : 1000)
 }
 function clearHighlight(){
+ finishCrossing();readingTarget=null
  hold()
  rootStory=branchStory=tipStory=null
  delete board.dataset.level
@@ -365,7 +407,7 @@ function legend(text,heading){
 }
 function feature(s){legend(short(s.doc.date)+'  /  '+(s.tags[0]||title(s.doc)),s.name)}
 function clickStory(s){clearHighlight();openStory(s.n)}
-centre.onpointerenter=hold
+centre.onpointerenter=()=>{hold();trackReading(centre)}
 centre.onpointerleave=release
 centre.onclick=()=>{if(tipStory||rootStory&&!branchStory)clickStory(tipStory||rootStory)}
 // The centre stays clear, including for three-line headlines.
@@ -489,10 +531,10 @@ function showTitles(list,slots,depth){
    hold()
    if(b.classList.contains('hot'))return
    anchorX=e.clientX;anchorY=e.clientY
-   intentTimer=setTimeout(()=>{if(b.isConnected&&b.matches(':hover'))enterSide(b,s,g,depth)},75)
+   intentTimer=setTimeout(()=>{if(b.isConnected&&b.matches(':hover'))enterSide(b,s,g,depth)},crossing?160:75)
   }
-  b.onpointerenter=aim
-  b.onpointermove=e=>{if(Math.hypot(e.clientX-anchorX,e.clientY-anchorY)>6)aim(e)}
+  b.onpointerenter=e=>{trackReading(b);aim(e)}
+  b.onpointermove=e=>{if(Math.hypot(e.clientX-anchorX,e.clientY-anchorY)>(crossing?1:6))aim(e)}
   b.onpointerleave=release
   b.onfocus=()=>enterSide(b,s,g,depth)
   b.onblur=release
