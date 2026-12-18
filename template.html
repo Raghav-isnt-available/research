@@ -354,7 +354,7 @@ const board=el('board'),orbit=el('orbit'),centre=el('focus')
 let rootStory=null,branchStory=null,tipStory=null,exitTimer=0,intentTimer=0
 function hold(){clearTimeout(exitTimer);clearTimeout(intentTimer);exitTimer=0}
 // Measure the dwell on a continuous hover. Protect the trip, not the reading time.
-const readMs=5000,travelMs=3000
+const readMs=1000,travelMs=3000
 let readingTarget=null,readSince=0,crossing=0
 function trackReading(target){
  readingTarget=target
