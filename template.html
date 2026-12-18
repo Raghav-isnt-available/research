@@ -346,7 +346,7 @@ function gallery(){
 // Idle → image → another story from the day → a story on its topic.
 const board=el('board'),orbit=el('orbit'),centre=el('focus')
 let rootStory=null,branchStory=null,tipStory=null,restTimer
-let pointerX,pointerY
+let pointerX,pointerY,scanning=true
 function cancelRest(){clearTimeout(restTimer)}
 function forgetCursor(){
  cancelRest()
@@ -365,9 +365,15 @@ function trackCursor(e){
  clearTimeout(restTimer)
  pointerX=x;pointerY=y
  if(!rootStory&&!board.contains(e.target))return
+ // Preview photos immediately until the first pause in this visit to the grid.
+ if(scanning&&e.type==='pointermove'){
+  const photo=e.target.closest('#board .tile')
+  if(photo&&!photo.classList.contains('selected'))highlight(photo,stories[photo.dataset.index])
+ }
  restTimer=setTimeout(()=>{
   if(deck.open||sheet.open||reader.open)return
   const target=document.elementFromPoint(x,y)?.closest('#board .satellite,#board .tile,#focus')
+  if(target)scanning=false
   if(!target){
    if(rootStory)clearHighlight()
   }else if(target.classList.contains('satellite')){
@@ -376,7 +382,7 @@ function trackCursor(e){
    if(branchStory&&target.classList.contains('selected'))goBack()
    else highlight(target,stories[target.dataset.index])
   }
- },300)
+ },50)
 }
 document.addEventListener('pointermove',trackCursor,true)
 document.addEventListener('pointerdown',trackCursor,true)
@@ -389,6 +395,7 @@ function backLabel(){
  btn.setAttribute('aria-label',branchStory?'Back to '+text:rootStory.name)
 }
 function clearHighlight(){
+ scanning=true
  forgetCursor()
  if(rootStory)board.querySelector(".tile.selected")?.setAttribute("aria-label",rootStory.name)
  rootStory=branchStory=tipStory=null
@@ -492,6 +499,7 @@ function showDay(){
 function enterSide(btn,s,slot,depth){
  if(!rootStory||!btn.isConnected)return
  cancelRest()
+ scanning=false
  if(btn.classList.contains('hot'))return
  if(depth===1){
   const returning=branchStory===s
