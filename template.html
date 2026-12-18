@@ -707,7 +707,11 @@ function drawCards(dir=0){
 }
 function advance(v){pos=wrap(pos+v);drawCards(v)}
 window.addEventListener('resize',()=>{if(deck.open)place()})
+// A touch can synthesize a click after pointerup. Opening on that click
+// keeps it from landing on the newly opened reader's backdrop.
+let pendingCard=null
 stage.onpointerdown=e=>{
+ pendingCard=null
  if(!e.isPrimary||e.button!==0||e.target.closest('button'))return
  drag={x:e.clientX,y:e.clientY,ts:performance.now(),k:e.target.closest('.postcard')?.dataset.k,id:e.pointerId}
  stage.setPointerCapture(e.pointerId)
@@ -723,8 +727,15 @@ stage.onpointerup=e=>{
  const {x,y,ts,k}=drag,dx=e.clientX-x,dy=e.clientY-y
  drag=null;stage.classList.remove('dragging')
  if(Math.abs(dx)>Math.abs(dy)&& (Math.abs(dx)>48||Math.abs(dx)>20&&performance.now()-ts<220))advance(dx<0?1:-1)
- else if(k!==undefined&&Math.hypot(dx,dy)<8){if(+k)advance(+k);else readCurrent()}
+ else if(k!==undefined&&Math.hypot(dx,dy)<8){pendingCard=Number(k);place()}
  else place()
+}
+stage.onclick=e=>{
+ const k=pendingCard
+ pendingCard=null
+ if(k===null||e.target.closest('button'))return
+ if(k)advance(k)
+ else readCurrent()
 }
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||reader.open||sheet.open||e.target.matches('input,select'))return
