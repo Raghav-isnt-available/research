@@ -26,7 +26,7 @@ nav{display:grid;grid-template-columns:1fr 1.55fr auto 1fr;align-items:center;pa
 #home svg{width:36px;height:36px;fill:currentColor;stroke:none;transition:transform .6s var(--ease)}
 #home:hover svg{transform:rotate(65deg)}
 .navright{justify-self:end}.navlinks{display:flex;gap:1.5em}.navlinks button{min-height:40px}.bullet{display:inline-block;width:7px;height:7px;background:var(--rust);border-radius:100%;margin-right:7px}
-#cover{min-height:550px;height:clamp(560px,min(93svh,66vw),1120px);display:flex;flex-direction:column}
+#cover{min-height:550px;height:100vh;height:100dvh;display:flex;flex-direction:column}
 #board{position:relative;flex:1;isolation:isolate;margin:0 var(--pad)}
 #tiles{display:grid;grid-template:repeat(5,1fr)/repeat(7,1fr);position:absolute;inset:0;gap:var(--gap)}
 .tile{grid-area:var(--slot);position:relative;transition:opacity .48s ease,transform .5s var(--ease);overflow:hidden}
@@ -43,7 +43,7 @@ nav{display:grid;grid-template-columns:1fr 1.55fr auto 1fr;align-items:center;pa
 #centre .start svg{height:18px;width:18px}
 #focus h2{font-size:clamp(27px,min(3.2vw,5.3svh),58px);max-width:21ch;text-wrap:balance;margin:auto}
 #focus .caption{color:var(--rust);margin-bottom:12px}
-.foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 var(--pad);height:65px}
+.foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 var(--pad);height:68px}
 .foot :last-child{justify-self:end}.foot .link:first-child{justify-self:start}
 #archive{border-top:1px solid var(--ink);margin:0 var(--pad);padding:42px 0 0;min-height:95svh}
 #archive h2{font-size:clamp(52px,6vw,105px);letter-spacing:-.068em}
