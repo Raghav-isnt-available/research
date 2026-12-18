@@ -346,21 +346,29 @@ function gallery(){
 // Idle → image → another story from the day → a story on its topic.
 const board=el('board'),orbit=el('orbit'),centre=el('focus')
 let rootStory=null,branchStory=null,tipStory=null,restTimer
+let pointerX,pointerY
 function cancelRest(){clearTimeout(restTimer)}
+function forgetCursor(){
+ cancelRest()
+ pointerX=pointerY=undefined
+}
 function goBack(){
  if(!tipStory)return showDay()
  const parent=orbit.querySelector('[data-depth="1"][data-story="'+branchStory.n+'"]')
  enterSide(parent,branchStory,parent.slotPos,1)
 }
-// One action per stop, even when that action changes the content under the cursor.
-document.addEventListener('pointermove',e=>{
- cancelRest()
- if(e.pointerType!=='mouse'||e.buttons||(!rootStory&&!board.contains(e.target)))return
+// Measure actual cursor movement. A stationary pointer may still emit events.
+function trackCursor(e){
+ if(e.pointerType==='touch')return
  const {clientX:x,clientY:y}=e
+ if(x===pointerX&&y===pointerY)return
+ clearTimeout(restTimer)
+ pointerX=x;pointerY=y
+ if(!rootStory&&!board.contains(e.target))return
  restTimer=setTimeout(()=>{
   if(deck.open||sheet.open||reader.open)return
   const target=document.elementFromPoint(x,y)?.closest('#board .satellite,#board .tile,#focus')
-  if(!target||target.classList.contains('behindText')){
+  if(!target){
    if(rootStory)clearHighlight()
   }else if(target.classList.contains('satellite')){
    enterSide(target,stories[target.dataset.story],target.slotPos,Number(target.dataset.depth))
@@ -369,13 +377,10 @@ document.addEventListener('pointermove',e=>{
    else highlight(target,stories[target.dataset.index])
   }
  },300)
-})
-document.addEventListener('pointerdown',cancelRest,true)
-document.addEventListener('pointerleave',cancelRest)
-document.addEventListener('keydown',cancelRest,true)
-board.addEventListener('focusout',e=>{
- if(!board.contains(e.relatedTarget)&&e.target.matches('button')&&e.relatedTarget)clearHighlight()
-})
+}
+document.addEventListener('pointermove',trackCursor,true)
+document.addEventListener('pointerdown',trackCursor,true)
+document.addEventListener('pointerleave',forgetCursor)
 function backLabel(){
  const btn=board.querySelector('.tile.selected')
  if(!btn)return
@@ -384,7 +389,7 @@ function backLabel(){
  btn.setAttribute('aria-label',branchStory?'Back to '+text:rootStory.name)
 }
 function clearHighlight(){
- cancelRest()
+ forgetCursor()
  if(rootStory)board.querySelector(".tile.selected")?.setAttribute("aria-label",rootStory.name)
  rootStory=branchStory=tipStory=null
  delete board.dataset.level
@@ -554,7 +559,7 @@ function highlight(btn,s){
  const here=tileSlots[tiles.indexOf(s.n)],list=forDay(s)
  showTitles(list,positions(here,list.length),1)
 }
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&rootStory)clearHighlight()})
+window.addEventListener('keydown',e=>{if(e.key==='Escape')clearHighlight()})
 window.addEventListener('blur',clearHighlight)
 window.addEventListener('resize',clearHighlight)
 function shuffleGrid(){
