@@ -383,7 +383,7 @@ function trackCursor(e){
    if(branchStory&&target.classList.contains('selected'))goBack()
    else highlight(target,stories[target.dataset.index])
   }
- },10)
+ },50)
 }
 document.addEventListener('pointermove',trackCursor,true)
 document.addEventListener('pointerdown',trackCursor,true)
