@@ -24,6 +24,8 @@ h1,h2,h3,h4,p{font-weight:400;margin:0}h1,h2,h3,h4{font-family:var(--serif);line
 nav{display:grid;grid-template-columns:1fr 1.55fr auto 1fr;align-items:center;padding:0 var(--pad);height:68px;gap:12px}
 #home{justify-self:start;display:flex;align-items:center;gap:7px;font:italic 34px/.85 var(--serif);letter-spacing:-.115em;padding-right:5px}
 #home svg{width:36px;height:36px;fill:currentColor;stroke:none;transition:transform .6s var(--ease)}
+#home{color:var(--ink);user-select:none}
+#home[aria-pressed="true"]{color:var(--rust)}
 #home:hover svg{transform:rotate(65deg)}
 .navright{justify-self:end}.navlinks{display:flex;gap:1.5em}.navlinks button{min-height:40px}.bullet{display:inline-block;width:7px;height:7px;background:var(--rust);border-radius:100%;margin-right:7px}
 #cover{min-height:550px;height:100vh;height:100dvh;display:flex;flex-direction:column}
@@ -221,7 +223,7 @@ dialog::backdrop{background:#1c1b17aa;backdrop-filter:blur(5px)}
 <body>
 <div id="cover">
 <nav aria-label="Browse">
-<button id="home" aria-label="Research Digests, home" onclick="topOfPage()"><svg id="mark" viewBox="-22 -22 44 44" aria-hidden="true"></svg><span>RD</span></button>
+<button id="home" aria-label="Research Digests, home" aria-pressed="false"><svg id="mark" viewBox="-22 -22 44 44" aria-hidden="true"></svg><span>RD</span></button>
 <span class="location"><span class="bullet"></span>Toronto, <span id="clock"></span></span>
 <div class="navlinks"><button onclick="indexView()">By day</button><button onclick="startDeck(0)">Cards</button><button onclick="savedOnly()">Saved<span id="count"></span></button></div>
 <button class="link navright" aria-label="Search" onclick="searchNow()"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg><span>Search</span></button>
@@ -593,6 +595,21 @@ function saveStory(n){
  update()
 }
 let area='All',date=''
+const logo=el('home')
+let logoClicks=0,lastLogoClick=0
+document.addEventListener('click',e=>{
+ if(!logo.contains(e.target))logoClicks=0
+},true)
+logo.addEventListener('click',e=>{
+ logoClicks=e.timeStamp-lastLogoClick<=500?logoClicks+1:1
+ lastLogoClick=e.timeStamp
+ if(logoClicks>=3){
+  location.assign('https://www.instagram.com/ragvrai/')
+  return
+ }
+ logo.setAttribute('aria-pressed',String(logo.getAttribute('aria-pressed')!=='true'))
+ topOfPage()
+})
 function topOfPage(){scrollTo({top:0,behavior:scrollMode()})}
 function indexView(){el('archive').scrollIntoView({behavior:scrollMode()})}
 function searchNow(){indexView();query.focus({preventScroll:true})}
